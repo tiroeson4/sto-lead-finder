@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STO Lead Finder — результати</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --surface: #fcfcfb; --surface-2: #f0efec; --border: #e4e3df; --border-strong: #d4d3ce;
+    --ink: #0b0b0b; --ink-2: #52514e; --ink-3: #8a8984;
+    --accent: #2a62d4; --on-accent: #ffffff; --accent-soft: #e6edfb; --bar: #2a62d4; --bar-track: #e8e7e3;
+    --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b; --neutral: #a3a29d;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+    --radius: 12px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121211; --surface: #1a1a19; --surface-2: #232321; --border: #2c2b29; --border-strong: #3a3936;
+      --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8a8984;
+      --accent: #6f9cf2; --on-accent: #0b0b0b; --accent-soft: #1f2a40; --bar: #6f9cf2; --bar-track: #2c2b29;
+      --neutral: #6e6d68;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button { font: inherit; color: inherit; }
+
+  .app { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
+
+  /* ---------- Бічна панель: список міст ---------- */
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  .brand { padding: 20px 20px 16px; display: flex; gap: 10px; align-items: center; }
+  .brand-logo { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+  .brand-title { font-weight: 650; font-size: 15px; }
+  .brand-sub { color: var(--ink-3); font-size: 12px; }
+  .side-label { padding: 8px 20px; color: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .files { overflow-y: auto; padding: 0 10px 10px; flex: 1; }
+  .file { width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; border-radius: 9px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 2px; }
+  .file:hover { background: var(--surface-2); }
+  .file.active { background: var(--accent-soft); }
+  .file-name { font-weight: 600; }
+  .file.active .file-name { color: var(--accent); }
+  .file-count { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .file-meta { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; }
+  .side-foot { padding: 14px 20px; border-top: 1px solid var(--border); color: var(--ink-3); font-size: 12px; }
+  .side-foot code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: 11.5px; }
+
+  /* ---------- Основна частина ---------- */
+  main { overflow-y: auto; padding: 24px 28px 40px; min-width: 0; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+  .head-sub { color: var(--ink-2); margin-top: 4px; }
+  .actions { display: flex; gap: 8px; }
+  .btn { border: 1px solid var(--border-strong); background: var(--surface); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover { filter: brightness(1.08); }
+
+  .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+  .tile-label { color: var(--ink-2); font-size: 12.5px; }
+  .tile-value { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile-note { color: var(--ink-3); font-size: 12px; }
+  @media (max-width: 1250px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .search { flex: 1 1 260px; position: relative; }
+  .search input { width: 100%; padding: 9px 12px 9px 34px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); border-radius: 9px; font: inherit; outline: none; }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ink-3); }
+  .seg { display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 7px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+  .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .chip { border: 1px solid var(--border-strong); background: var(--surface); padding: 6px 12px; border-radius: 999px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .shown { color: var(--ink-3); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink-2); padding: 11px 14px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; white-space: nowrap; user-select: none; }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { color: var(--ink); }
+  th .arrow { color: var(--accent); margin-left: 3px; }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr { cursor: pointer; transition: background .08s; }
+  tbody tr:hover { background: var(--surface-2); }
+  tbody tr.selected { background: var(--accent-soft); }
+  tbody tr:last-child td { border-bottom: 0; }
+  .name { font-weight: 600; }
+  .sub { color: var(--ink-3); font-size: 12.5px; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill-link { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
+  .pill-link:hover { color: var(--accent); text-decoration: none; }
+  .muted { color: var(--ink-3); }
+
+  /* Бейдж: кольорова точка + текст (колір ніколи не єдиний носій змісту) */
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; font-weight: 550; white-space: nowrap; color: var(--ink); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .dot.good { background: var(--good); } .dot.warning { background: var(--warning); } .dot.serious { background: var(--serious); } .dot.critical { background: var(--critical); } .dot.neutral { background: var(--neutral); }
+
+  .meter { display: flex; align-items: center; gap: 8px; min-width: 96px; }
+  .meter-track { flex: 1; height: 6px; background: var(--bar-track); border-radius: 3px; overflow: hidden; }
+  .meter-fill { height: 100%; background: var(--bar); border-radius: 3px; }
+  .meter-val { font-variant-numeric: tabular-nums; font-weight: 600; width: 18px; text-align: right; }
+
+  .empty { padding: 60px 20px; text-align: center; color: var(--ink-2); }
+  .empty h3 { margin: 0 0 6px; color: var(--ink); }
+  .empty code { background: var(--surface-2); padding: 2px 6px; border-radius: 5px; }
+  .warn-line { margin-top: 14px; color: var(--ink-3); font-size: 12.5px; }
+
+  /* ---------- Панель деталей ---------- */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); background: var(--surface); border-left: 1px solid var(--border); box-shadow: -8px 0 30px rgba(0,0,0,.12); transform: translateX(100%); transition: transform .18s ease; display: flex; flex-direction: column; }
+  .drawer.open { transform: none; }
+  .drawer-head { padding: 20px 22px 14px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: flex-start; }
+  .drawer-head h2 { margin: 0; font-size: 19px; line-height: 1.3; }
+  .close { margin-left: auto; border: 0; background: var(--surface-2); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 18px; line-height: 1; flex: none; }
+  .drawer-body { overflow-y: auto; padding: 18px 22px 30px; }
+  .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .score-box { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+  .score-box .tile-value { font-size: 22px; }
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 600; margin: 20px 0 8px; }
+  dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin: 0; }
+  dt { color: var(--ink-2); }
+  dd { margin: 0; word-break: break-word; }
+  .reasons { margin: 0; padding: 0; list-style: none; }
+  .reasons li { padding: 7px 10px; background: var(--surface-2); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  /* ---------- Блок "Зв'язатися" ---------- */
+  .reach { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  .reach-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .reach-num { font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .reach-kind { color: var(--ink-3); font-size: 12px; }
+  .reach-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font-weight: 550; font-size: 13px; cursor: pointer; }
+  .rbtn:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+  .rbtn .ic { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; }
+  .ic.ig { background: #d62976; } .ic.fb { background: #0866ff; } .ic.tt { background: #111; }
+  .extra-input { flex: 1; min-width: 200px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 8px 11px; font: inherit; outline: none; }
+  .extra-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .x-btn { border: 0; background: none; color: var(--ink-3); cursor: pointer; padding: 0 0 0 4px; font-size: 14px; line-height: 1; }
+  .x-btn:hover { color: var(--critical); }
+  .reach .reach-head a { word-break: break-all; }
+  .msg-tabs { flex-wrap: wrap; }
+  .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 10px; }
+  .profile-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+  .profile-grid label.wide { grid-column: 1 / -1; }
+  .profile-grid input { border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 7px 10px; font: inherit; outline: none; }
+  .profile-grid input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .ic.call { background: #0ca30c; } .ic.viber { background: #7360f2; } .ic.tg { background: #229ed9; } .ic.wa { background: #1fa855; } .ic.mail { background: #6b6a65; }
+  .status-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .status-grid button { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 999px; padding: 5px 11px 5px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 550; }
+  .status-grid button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  textarea { width: 100%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 9px 11px; font: inherit; resize: vertical; outline: none; }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .row-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .hint { color: var(--ink-3); font-size: 12px; }
+  .history { list-style: none; margin: 8px 0 0; padding: 0; }
+  .history li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+  .history .when { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+  .history .what { grid-column: 1 / -1; color: var(--ink-2); }
+  select.filter { border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); padding: 7px 10px; border-radius: 9px; font: inherit; }
+
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--surface); padding: 9px 16px; border-radius: 9px; opacity: 0; transition: all .2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">СТО</div>
+      <div><div class="brand-title">Lead Finder</div><div class="brand-sub">Переглядач результатів</div></div>
+    </div>
+    <div class="side-label">Міста</div>
+    <div class="files" id="files"></div>
+    <div class="side-foot">Новий пошук:<br><code>python lead_finder.py --city kyiv</code></div>
+  </aside>
+
+  <main>
+    <div class="head">
+      <div>
+        <h1 id="title">—</h1>
+        <div class="head-sub" id="subtitle"></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="reload" title="Перечитати файли з диска">Оновити</button>
+        <button class="btn primary" id="export" title="Зберегти відфільтровані рядки в CSV для Excel">Експорт вибраного</button>
+      </div>
+    </div>
+
+    <section class="tiles" id="tiles"></section>
+
+    <section class="filters">
+      <label class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Пошук: назва, адреса, телефон…  ( / )" autocomplete="off">
+      </label>
+      <div class="seg" id="prio">
+        <button data-v="" class="on">Усі</button>
+        <button data-v="high">High</button>
+        <button data-v="medium">Medium</button>
+        <button data-v="low">Low</button>
+      </div>
+      <button class="chip" data-f="write">Можна написати</button>
+      <button class="chip" data-f="nosite">Без сайту</button>
+      <button class="chip" data-f="broken">Сайт зламаний</button>
+      <button class="chip" data-f="phone">Є телефон</button>
+      <button class="chip" data-f="social">Є соцмережі</button>
+      <button class="chip" data-f="email">Є email</button>
+      <select class="filter" id="cstatus" title="Статус роботи з лідом">
+        <option value="">Усі статуси</option>
+        <option value="todo">Ще не зв'язувались</option>
+        <option value="active">В роботі</option>
+        <option value="won">Угоди</option>
+        <option value="lost">Відмови / закриті</option>
+      </select>
+      <span class="shown" id="shown"></span>
+    </section>
+
+    <div class="card" id="table-card">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden></div>
+    </div>
+    <div class="warn-line">Жоден запис не є підтверджено відкритим СТО: дані OpenStreetMap можуть бути застарілими. Перевірте вручну перед зверненням. Джерела: Google Maps; © OpenStreetMap contributors, ODbL.</div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div><h2 id="d-title"></h2><div class="sub" id="d-sub"></div></div>
+    <button class="close" id="d-close" title="Закрити (Esc)">×</button>
+  </div>
+  <div class="drawer-body" id="d-body"></div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- Довідники ----------
+const CITY_NAMES = { kyiv: "Київ", lviv: "Львів", odesa: "Одеса", dnipro: "Дніпро", kharkiv: "Харків", vinnytsia: "Вінниця", ternopil: "Тернопіль", "ivano-frankivsk": "Івано-Франківськ", chernivtsi: "Чернівці", lutsk: "Луцьк" };
+const PRIORITY = { high: ["good", "High"], medium: ["warning", "Medium"], low: ["neutral", "Low"], excluded: ["critical", "Виключено"] };
+const PRIO_RANK = { high: 3, medium: 2, low: 1 };
+// Максимум балів: продаж 4+2+1+1; активність телефон 2 + соцмережа 1 + графік 1 + сайт 2 + OSM 1 + свіжий відгук 3 + 10+ відгуків 1.
+const SALES_MAX = 8, ACTIVITY_MAX = 11;
+const ACTIVITY = { likely_active: ["good", "Ймовірно працює (свіжі відгуки)"], closed: ["critical", "Закрито назавжди (Google)"], possibly_closed: ["critical", "Можливо закрите"], needs_manual_verification: ["warning", "Є сигнали, потрібна перевірка"], weak_signals_manual_check: ["neutral", "Слабкі сигнали"] };
+
+const $ = (id) => document.getElementById(id);
+const state = { files: [], file: null, rows: [], q: "", prio: "", cstatus: "", flags: new Set(), sort: { key: "priority", dir: -1 }, selected: null, contacts: {}, statusLabels: {}, drafts: {}, variants: {}, channel: localStorage.getItem("sto.channel") || "dm" };
+
+// Дані з OSM — недовірені: весь текст екрануємо, посилання дозволяємо лише http(s)/tel.
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
+
+function cityLabel(stem) {
+  const m = stem.match(/^(.+?)_(-?\d+\.\d+)_(-?\d+\.\d+)$/);
+  if (m) return `${CITY_NAMES[m[1]] || m[1]} · ${m[2]}, ${m[3]}`;
+  return CITY_NAMES[stem] || stem;
+}
+
+function fmtDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function websiteState(status) {
+  if (status === "absent") return ["neutral", "Немає сайту"];
+  if (status === "200") return ["good", "Працює"];
+  if (status === "unreachable") return ["critical", "Недоступний"];
+  if (["401", "403", "429"].includes(status)) return ["warning", "Блокує перевірку"];
+  if (/^\d+$/.test(status) && (status === "404" || status === "410" || +status >= 500)) return ["critical", `Помилка ${status}`];
+  if (status === "not_checked" || !status) return ["neutral", "Не перевірено"];
+  return ["warning", `HTTP ${status}`];
+}
+const isBroken = (s) => s === "unreachable" || s === "404" || s === "410" || (/^\d+$/.test(s) && +s >= 500);
+
+function socialName(url) {
+  const h = (() => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  if (h.includes("instagram")) return "Instagram";
+  if (h.includes("facebook")) return "Facebook";
+  if (h === "t.me" || h.includes("telegram")) return "Telegram";
+  if (h.includes("tiktok")) return "TikTok";
+  return h || "Соцмережа";
+}
+const phones = (p) => (p || "").split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+const badge = ([kind, text]) => `<span class="badge"><span class="dot ${kind}"></span>${esc(text)}</span>`;
+const meter = (v, max, withValue = true) => `<div class="meter"><div class="meter-track"><div class="meter-fill" style="width:${Math.min(100, (Number(v) || 0) / max * 100)}%"></div></div>${withValue ? `<span class="meter-val">${esc(v)}</span>` : ""}</div>`;
+// ---------- Робота з лідами ----------
+// Колір статусу + підпис (колір ніколи не єдиний носій змісту).
+const STATUS_KIND = { not_contacted: "neutral", written: "warning", no_answer: "serious", callback: "warning", demo_sent: "warning", interested: "good", won: "good", not_interested: "critical", closed: "critical", bad_contact: "critical" };
+const STATUS_GROUP = { todo: ["not_contacted"], active: ["written", "no_answer", "callback", "demo_sent", "interested"], won: ["won"], lost: ["not_interested", "closed", "bad_contact"] };
+const idOf = (x) => x.lead_id || x.osm_url;
+const contactOf = (x) => state.contacts[idOf(x)] || { status: "not_contacted", note: "", history: [] };
+const statusBadge = (s) => badge([STATUS_KIND[s] || "neutral", state.statusLabels[s] || s]);
+
+// Мобільні коди операторів України: лише на таких номерах зазвичай є Viber/Telegram/WhatsApp.
+const MOBILE_CODES = new Set(["39", "50", "63", "66", "67", "68", "73", "75", "77", "91", "92", "93", "94", "95", "96", "97", "98", "99"]);
+function toIntl(phone) {
+  let d = (phone || "").replace(/\D/g, "");
+  if (d.length === 10 && d[0] === "0") d = "38" + d;
+  else if (d.length === 9) d = "380" + d;
+  else if (d.length === 11 && d.startsWith("80")) d = "3" + d;
+  return d.length === 12 && d.startsWith("380") ? d : null;
+}
+const isMobile = (intl) => !!intl && MOBILE_CODES.has(intl.slice(3, 5));
+const emails = (s) => (s || "").split(/[;,\s]+/).filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e));
+// Посилання на месенджери з сайту/OSM: дозволяємо лише відомі схеми.
+const safeMessenger = (u) => /^(viber:|https:\/\/(t\.me|telegram\.me|wa\.me|api\.whatsapp\.com)\/)/i.test(u) ? u : "";
+
+// ---------- Генератор повідомлень ----------
+// Текст збирається з фраз під конкретну ситуацію СТО. Кожна фраза має кілька варіантів,
+// тож повідомлення різним СТО не однакові. Варіант стабільний для СТО (не змінюється при кожному відкритті),
+// а кнопка "Інший варіант" перебирає наступні.
+const DEFAULT_PROFILE = { me: "", demo: "", price: "" };
+const profile = () => ({ ...DEFAULT_PROFILE, ...JSON.parse(localStorage.getItem("sto.profile") || "{}") });
+const CITY_LOC = { "Київ": "Києві", "Львів": "Львові", "Одеса": "Одесі", "Дніпро": "Дніпрі", "Харків": "Харкові", "Вінниця": "Вінниці", "Тернопіль": "Тернополі", "Івано-Франківськ": "Івано-Франківську", "Чернівці": "Чернівцях", "Луцьк": "Луцьку" };
+const MSG_CHANNELS = { dm: "Коротке (Instagram/Viber/Telegram)", email: "Лист (email)", custom: "Мій шаблон" };
+
+function hashStr(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+const shortNameOf = (x) => x.name.replace(/\s*\([^)]*\)\s*/g, " ").replace(/^(сто|автосервіс|автосервис|автомайстерня|автомастерская|автомастерська)\s+/i, "").replace(/^["«„'](.+)["»“']$/, "$1").trim() || x.name;
+const cityOf = (x) => cityLabel(state.files.find((f) => f.file === state.file)?.city || x.city).split(" · ")[0];
+
+// Ситуація визначає головну думку повідомлення.
+function situationOf(x) {
+  if (!x.website) return socialsOf(x).length ? "social_only" : "no_site";
+  if (isBroken(x.website_status)) return "broken";
+  if (x.website_status === "200" && x.website_has_form === "False") return "no_booking";
+  return "improve";
+}
+
+// Як бізнес сам себе називає - так і звертаємось: "автомайстерня" не перетворюємо на "СТО".
+// acc - "побачив ...", gen - "сайт для ...", plural - "роблю сайти для ...".
+function businessKind(x) {
+  const n = (x.name || "").toLowerCase();
+  if (/автомайстерн|автомастерск|майстерн/.test(n)) return { acc: "вашу автомайстерню", gen: "вашої автомайстерні", plural: "автомайстерень" };
+  if (/(^|[^а-яіїєґa-z])сто([^а-яіїєґa-z]|$)/.test(n)) return { acc: "ваше СТО", gen: "вашого СТО", plural: "СТО" };
+  // "Автосервіс і шиномонтаж" - це автосервіс; шиномонтаж - лише коли автосервісом себе не називають.
+  if (/шиномонтаж/.test(n) && !/автосерв|сервіс|сервис|service/.test(n)) return { acc: "ваш шиномонтаж", gen: "вашого шиномонтажу", plural: "шиномонтажів" };
+  return { acc: "ваш автосервіс", gen: "вашого автосервісу", plural: "автосервісів" };
+}
+
+// Стиль повідомлень (за вашими побажаннями): коротко і по-людськи, без назви в лапках, без міста,
+// без "допомагаю", без підпису, без пояснень "як це зручно клієнтам", лише дефіси замість довгих тире.
+// Ціна - тільки якщо вказана в "Мої дані".
+function generateMessage(x, channel, variant = 0) {
+  const p = profile();
+  const r = rng(hashStr(idOf(x)) + variant * 7919);
+  const pick = (arr) => arr[Math.floor(r() * arr.length)];
+  const site = (x.website || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+  const hasIg = socialsOf(x).some((u) => /instagram/i.test(u));
+  const where = /google/i.test(x.source || "") ? "на Google Maps" : "на карті";
+  const kind = businessKind(x);
+  // Послугу, яка вже є у вступі ("сайти для шиномонтажів"), у дужках не повторюємо.
+
+  const greet = pick(["Добрий день!", "Доброго дня!", "Вітаю!"]);
+  const intro = p.me ? `Мене звати ${p.me}, я роблю сайти для ${kind.plural}.` : `Я роблю сайти для ${kind.plural}.`;
+
+  // Головна думка: що саме я помітив. Просто факт, без пояснень.
+  // Тип бізнесу вже названо у вступі ("роблю сайти для автомайстерень") - тут не повторюємо, просто "вас".
+  const noSite = [
+    `Знайшов вас ${where} і побачив, що свого сайту поки немає.`,
+    `Побачив вас ${where} - а сайту у вас поки немає.`,
+  ];
+  const hooks = {
+    no_site: noSite,
+    social_only: hasIg
+      ? [`Побачив ваш Instagram, а свого сайту у вас поки немає.`, `Знайшов вас ${where} - є Instagram, а сайту поки немає.`]
+      : noSite,
+    broken: [`Хотів зайти на ваш сайт ${site}, але він зараз не відкривається.`, `Зайшов на ваш сайт ${site} - він зараз не працює, відкривається помилка.`],
+    no_booking: [`Подивився ваш сайт ${site} - його можна оновити і зробити сучаснішим.`, `Зайшов на ваш сайт ${site} і подумав, що його варто оновити.`],
+    improve: [`Подивився ваш сайт ${site} - його можна оновити і зробити сучаснішим.`, `Зайшов на ваш сайт ${site} і подумав, що його варто оновити.`],
+  };
+  const hook = pick(hooks[situationOf(x)]);
+
+  // Послуги не перелічуємо - власник сам знає, чим займається.
+  const what = "з вашими послугами, фото робіт, контактами і кнопкою дзвінка";
+  const offer = situationOf(x) === "broken" || situationOf(x) === "no_booking" || situationOf(x) === "improve"
+    ? pick([`Можу зробити новий - простий і сучасний, ${what}.`, `Можу зробити вам новий сайт ${what}.`])
+    : pick([`Можу зробити вам простий і сучасний сайт ${what}.`, `Можу зробити сайт ${what}.`]);
+  // Версія для комп'ютера і телефона + за бажанням чат-помічник, що відповідає на питання.
+  const devices = " " + pick(["Працюватиме і на комп'ютері, і на телефоні.", "Буде версія і для комп'ютера, і для телефона."]);
+  const chat = "\n\n" + pick(["Якщо потрібно, можу додати онлайн-помічника, який відповідатиме на питання.", "За бажанням можна додати чат-помічника, який сам відповідатиме на типові питання."]);
+  const price = p.price ? " " + pick([`Вартість - від ${p.price} грн.`, `Коштує від ${p.price} грн.`]) : "";
+  const proof = p.demo ? pick([`Ось приклад моєї роботи: ${p.demo}`, `Приклад, як це може виглядати: ${p.demo}`]) : "";
+  // Прикладів робіт поки немає - тому нічого не обіцяємо "скинути". Посилання з'явиться, лише коли його вписати в "Мої дані".
+  const cta = pick(["Якщо цікаво - напишіть, розкажу детальніше.", "Якщо буде цікаво - пишіть, розкажу детальніше."]);
+  const optout = "Якщо не актуально - вибачте, що потурбував.";
+
+  const body = `${greet} ${intro}\n\n${hook} ${offer}${devices}${chat}${price}${proof ? "\n\n" + proof : ""}\n\n${cta} ${optout}`;
+  const text = channel === "email" ? `Тема: Сайт для ${kind.gen}\n\n${body}` : body;
+  // Страховка: жодних довгих тире, навіть якщо вони прийдуть з назви чи "Моїх даних".
+  return text.replace(/[—–]/g, "-");
+}
+
+// Свій шаблон (режим "Мій шаблон") з підстановками.
+const DEFAULT_TEMPLATE = `Добрий день! Я роблю сайти для автосервісів.
+
+Бачу, що у «{name}» {problem}. Можу зробити сайт під ключ.
+
+Цікаво подивитися приклад?`;
+const template = () => localStorage.getItem("sto.template") || DEFAULT_TEMPLATE;
+function problemText(x) {
+  return { no_site: "поки немає власного сайту", social_only: "є сторінка в соцмережі, але немає власного сайту", broken: `сайт ${x.website.replace(/^https?:\/\//, "")} зараз не відкривається`, no_booking: "на сайті немає форми заявки", improve: "сайт можна зробити зручнішим з телефона" }[situationOf(x)];
+}
+
+function draftFor(x, channel = state.channel) {
+  const key = `${idOf(x)}|${channel}`;
+  if (state.drafts[key] != null) return state.drafts[key];
+  if (channel !== "custom") return generateMessage(x, channel, state.variants[idOf(x)] || 0);
+  const vals = { name: shortNameOf(x), city: CITY_LOC[cityOf(x)] || cityOf(x), address: x.address || "", problem: problemText(x), phone: phones(x.phone)[0] || "", me: profile().me, demo: profile().demo };
+  return template().replace(/\{(\w+)\}/g, (m, k) => k in vals ? vals[k] : m).replace(/[—–]/g, "-");
+}
+
+// "Тема: …" у першому рядку листа → окремо тема і текст (для mailto).
+function splitEmail(text) {
+  const m = text.match(/^Тема:\s*(.+)\n+([\s\S]*)$/);
+  return m ? { subject: m[1].trim(), body: m[2] } : { subject: "", body: text };
+}
+
+async function loadContacts() {
+  const data = await api("/api/contacts");
+  state.contacts = data.contacts; state.statusLabels = data.statuses;
+}
+
+// changes: {status?, note?, extra?} — не передані поля сервер залишає як були.
+async function saveContact(x, changes) {
+  const r = await fetch("/api/contacts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead_id: idOf(x), name: x.name, city: x.city, ...changes }) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  state.contacts[idOf(x)] = data;
+  renderTiles(); renderTable(); renderContactBlock(x);
+}
+
+// ---------- Завантаження ----------
+async function api(path) {
+  const r = await fetch(path);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+async function loadFiles(keepSelection = true) {
+  state.files = await api("/api/files");
+  await loadContacts();
+  renderFiles();
+  const wanted = keepSelection && (state.file || localStorage.getItem("sto.file"));
+  const pick = state.files.find((f) => f.file === wanted) || state.files[0];
+  if (pick) await openFile(pick.file); else renderEmptyProject();
+}
+
+async function openFile(name) {
+  const data = await api("/api/file?name=" + encodeURIComponent(name));
+  state.file = name; state.rows = data.rows; state.selected = null;
+  localStorage.setItem("sto.file", name);
+  closeDrawer();
+  renderFiles(); renderHeader(); renderTiles(); renderTable();
+}
+
+// ---------- Рендер ----------
+function renderFiles() {
+  $("files").innerHTML = state.files.map((f) => `
+    <button class="file ${f.file === state.file ? "active" : ""}" data-file="${esc(f.file)}">
+      <span class="file-name">${esc(cityLabel(f.city))}</span>
+      <span class="file-count">${f.rows}</span>
+      <span class="file-meta">${esc(f.file)} · ${fmtDate(f.modified)}${f.high ? ` · high: ${f.high}` : ""}</span>
+    </button>`).join("") || `<div class="sub" style="padding:10px 12px">Поки що немає файлів у results/</div>`;
+}
+
+function renderHeader() {
+  const f = state.files.find((x) => x.file === state.file);
+  const checked = state.rows.map((r) => r.checked_at).filter(Boolean).sort().pop();
+  $("title").textContent = f ? cityLabel(f.city) : "—";
+  // Умови Google: дані Places не можна зберігати довше 30 днів — нагадуємо оновити пошук.
+  const googleOld = state.rows.some((r) => /google/i.test(r.source || "")) && checked && Date.now() - new Date(checked) > 30 * 864e5;
+  $("subtitle").textContent = `${state.rows.length} СТО · перевірено ${fmtDate(checked)} · ${state.file}${googleOld ? " · ⚠ дані Google старші 30 днів — запустіть пошук заново" : ""}`;
+}
+
+function renderTiles() {
+  const r = state.rows, n = r.length || 1;
+  const count = (fn) => r.filter(fn).length;
+  const pct = (v) => r.length ? `${Math.round(v / n * 100)}% від усіх` : "";
+  const tiles = [
+    ["Усього СТО", r.length, "з назвою, після дедуплікації"],
+    ["Без власного сайту", count((x) => !x.website), pct(count((x) => !x.website))],
+    ["Сайт зламаний", count((x) => isBroken(x.website_status)), "недоступний або помилка"],
+    ["Можна написати", count(canWrite), "email, соцмережі або мобільний"],
+    ["Пріоритет High", count((x) => x.sales_priority === "high"), `medium: ${count((x) => x.sales_priority === "medium")}`],
+    ["Опрацьовано", count((x) => contactOf(x).status !== "not_contacted"), `зацікавлені: ${count((x) => ["interested", "won"].includes(contactOf(x).status))} · угоди: ${count((x) => contactOf(x).status === "won")}`],
+  ];
+  $("tiles").innerHTML = tiles.map(([l, v, note]) => `<div class="tile"><div class="tile-label">${l}</div><div class="tile-value">${v}</div><div class="tile-note">${esc(note)}</div></div>`).join("");
+}
+
+const COLUMNS = [
+  { key: "priority", label: "Пріоритет", sort: (x) => PRIO_RANK[x.sales_priority] || 0 },
+  { key: "name", label: "Назва / адреса", sort: (x) => (x.name || "").toLowerCase() },
+  { key: "contact", label: "Робота", sort: (x) => Object.keys(STATUS_KIND).indexOf(contactOf(x).status) },
+  { key: "phone", label: "Телефон", sort: (x) => x.phone ? 1 : 0 },
+  { key: "links", label: "Сайт / соцмережі", sort: (x) => (x.website ? 2 : 0) + (x.social ? 1 : 0) + (x.email ? 1 : 0) },
+  { key: "status", label: "Стан сайту", sort: (x) => websiteState(x.website_status)[1] },
+  { key: "sales", label: "Продаж", sort: (x) => +x.sales_score || 0 },
+  { key: "activity", label: "Активність", sort: (x) => +x.activity_score || 0 },
+];
+
+function filtered() {
+  const q = state.q.trim().toLowerCase();
+  const digits = q.replace(/\D/g, "");
+  return state.rows.filter((x) => {
+    if (state.prio && x.sales_priority !== state.prio) return false;
+    if (state.flags.has("nosite") && x.website) return false;
+    if (state.flags.has("broken") && !isBroken(x.website_status)) return false;
+    if (state.flags.has("phone") && !x.phone) return false;
+    if (state.flags.has("social") && !socialsOf(x).length) return false;
+    if (state.flags.has("email") && !emailsOf(x).length) return false;
+    if (state.flags.has("write") && !canWrite(x)) return false;
+    if (state.cstatus && !STATUS_GROUP[state.cstatus].includes(contactOf(x).status)) return false;
+    if (!q) return true;
+    const hay = `${x.name} ${x.address} ${x.website} ${x.social} ${x.email} ${x.website_title} ${contactOf(x).note}`.toLowerCase();
+    return hay.includes(q) || (digits.length >= 3 && (x.phone || "").replace(/\D/g, "").includes(digits));
+  });
+}
+
+function sorted(rows) {
+  const col = COLUMNS.find((c) => c.key === state.sort.key);
+  const d = state.sort.dir;
+  return [...rows].sort((a, b) => {
+    const va = col.sort(a), vb = col.sort(b);
+    if (va < vb) return -d; if (va > vb) return d;
+    // за рівності — вищий бал продажу вище
+    return (+b.sales_score || 0) - (+a.sales_score || 0);
+  });
+}
+
+function renderTable() {
+  $("thead").innerHTML = COLUMNS.map((c) => `<th class="sortable" data-sort="${c.key}">${c.label}${state.sort.key === c.key ? `<span class="arrow">${state.sort.dir > 0 ? "↑" : "↓"}</span>` : ""}</th>`).join("");
+  const rows = sorted(filtered());
+  state.view = rows;
+  $("shown").textContent = `Показано ${rows.length} з ${state.rows.length}`;
+  $("tbody").innerHTML = rows.map((x, i) => {
+    const ph = phones(x.phone);
+    const site = safeUrl(x.website), mail = emailsOf(x)[0], cand = candidatesOf(x).length;
+    const links = [
+      site ? `<a class="pill-link" href="${esc(site)}" target="_blank" rel="noopener noreferrer" title="${esc(site)}">🌐 Сайт</a>` : "",
+      ...socialsOf(x).slice(0, 2).map((soc) => `<a class="pill-link" href="${esc(soc)}" target="_blank" rel="noopener noreferrer" title="${esc(soc)}">${esc(socialName(soc))}</a>`),
+      mail ? `<a class="pill-link" href="mailto:${esc(mail)}" title="${esc(mail)}">✉ Email</a>` : "",
+      cand ? `<span class="pill-link" title="Знайдено пошуком — потрібна перевірка">? кандидат</span>` : "",
+    ].join("");
+    return `<tr data-i="${i}" class="${state.selected === x ? "selected" : ""}">
+      <td>${badge(PRIORITY[x.sales_priority] || ["neutral", x.sales_priority || "—"])}</td>
+      <td><div class="name">${esc(x.name)}</div><div class="sub">${esc(x.address) || "адреса не вказана"}${x.google_rating ? ` · ★ ${esc(x.google_rating)} (${esc(x.google_reviews || 0)})` : ""}</div></td>
+      <td>${statusBadge(contactOf(x).status)}</td>
+      <td class="num">${ph.length ? `<a href="tel:${esc(ph[0].replace(/[^\d+]/g, ""))}">${esc(ph[0])}</a>${ph.length > 1 ? ` <span class="muted">+${ph.length - 1}</span>` : ""}` : `<span class="muted">—</span>`}</td>
+      <td><div class="links">${links || `<span class="muted">—</span>`}</div></td>
+      <td>${badge(websiteState(x.website_status))}</td>
+      <td>${meter(x.sales_score, SALES_MAX)}</td>
+      <td>${meter(x.activity_score, ACTIVITY_MAX)}</td>
+    </tr>`;
+  }).join("");
+  const empty = $("empty");
+  empty.hidden = rows.length > 0;
+  if (!rows.length) empty.innerHTML = `<h3>Нічого не знайдено</h3>Змініть пошук або вимкніть частину фільтрів.`;
+}
+
+function renderEmptyProject() {
+  $("title").textContent = "Ще немає результатів";
+  $("subtitle").textContent = "";
+  $("tiles").innerHTML = "";
+  $("thead").innerHTML = ""; $("tbody").innerHTML = ""; $("shown").textContent = "";
+  const empty = $("empty");
+  empty.hidden = false;
+  empty.innerHTML = `<h3>Папка results порожня</h3>Запустіть пошук, наприклад:<br><br><code>python lead_finder.py --city lviv --radius 8000 --check-websites</code><br><br>і натисніть «Оновити».`;
+}
+
+// ---------- Панель деталей ----------
+function openDrawer(x) {
+  state.selected = x;
+  const ph = phones(x.phone);
+  const site = safeUrl(x.website), src = safeUrl(x.source_url || x.osm_url), isGoogle = /google/i.test(x.source || "");
+  const lat = parseFloat(x.latitude), lon = parseFloat(x.longitude), hasGeo = isFinite(lat) && isFinite(lon);
+  const link = (u, t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t || u)}</a>` : `<span class="muted">—</span>`;
+  const yesNo = (v) => v === "True" ? "так" : v === "False" ? "ні" : "—";
+  const checkedSite = x.website && x.website_status && !["not_checked", "absent", "social_only"].includes(x.website_status);
+  $("d-title").textContent = x.name;
+  $("d-sub").innerHTML = `${badge(PRIORITY[x.sales_priority] || ["neutral", x.sales_priority || "—"])} ${badge(ACTIVITY[x.activity_status] || ["neutral", x.activity_status || "—"])}`;
+  $("d-body").innerHTML = `
+    <div class="scores">
+      <div class="score-box"><div class="tile-label">Бал продажу</div><div class="tile-value">${esc(x.sales_score)} <span class="sub">/ ${SALES_MAX}</span></div>${meter(x.sales_score, SALES_MAX, false)}</div>
+      <div class="score-box"><div class="tile-label">Сигнали активності</div><div class="tile-value">${esc(x.activity_score)} <span class="sub">/ ${ACTIVITY_MAX}</span></div>${meter(x.activity_score, ACTIVITY_MAX, false)}</div>
+    </div>
+    <div class="quick">
+      ${hasGeo ? `<a class="btn" href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}" target="_blank" rel="noopener noreferrer">Карта OSM</a>
+      <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener noreferrer">Google Maps</a>` : ""}
+    </div>
+
+    <div id="d-contact"></div>
+
+    <div class="section-title">Контакти</div>
+    <dl>
+      <dt>Адреса</dt><dd>${esc(x.address) || '<span class="muted">не вказана</span>'}</dd>
+      <dt>Телефон</dt><dd>${ph.length ? ph.map((p) => `<a href="tel:${esc(p.replace(/[^\d+]/g, ""))}">${esc(p)}</a>`).join("<br>") : '<span class="muted">—</span>'}</dd>
+      <dt>Email</dt><dd>${emails(x.email).map((m) => `<a href="mailto:${esc(m)}">${esc(m)}</a>`).join("<br>") || '<span class="muted">—</span>'}</dd>
+      <dt>Месенджери</dt><dd>${esc(x.messengers) || '<span class="muted">—</span>'}</dd>
+      <dt>Сайт</dt><dd>${link(site)}</dd>
+      <dt>Соцмережі</dt><dd>${socialsOf(x).map((u) => link(u)).join("<br>") || '<span class="muted">—</span>'}</dd>
+      <dt>Графік</dt><dd>${esc(x.opening_hours) || '<span class="muted">не вказано</span>'}</dd>
+    </dl>
+
+    ${x.google_rating || x.google_reviews || x.business_status ? `<div class="section-title">Google Maps</div>
+    <dl>
+      ${x.google_rating ? `<dt>Рейтинг</dt><dd>★ ${esc(x.google_rating)} <span class="muted">(${esc(x.google_reviews || 0)} відгуків)</span></dd>` : ""}
+      <dt>Останній відгук</dt><dd>${x.last_review_days !== "" && x.last_review_days != null ? `${esc(x.last_review_days)} дн. тому <span class="muted">(з 5 найрелевантніших)</span>` : '<span class="muted">невідомо</span>'}</dd>
+      <dt>Статус</dt><dd>${esc({ OPERATIONAL: "працює", CLOSED_TEMPORARILY: "тимчасово закрито", CLOSED_PERMANENTLY: "закрито назавжди" }[x.business_status] || x.business_status || "—")}</dd>
+    </dl>` : ""}
+
+    <div class="section-title">Чому такий пріоритет</div>
+    <ul class="reasons">${(x.reason || "").split("; ").filter(Boolean).map((r) => `<li>${esc(r)}</li>`).join("") || '<li class="muted">немає пояснень</li>'}</ul>
+
+    <div class="section-title">Сайт</div>
+    <dl>
+      <dt>Стан</dt><dd>${badge(websiteState(x.website_status))}</dd>
+      ${x.website_title ? `<dt>Заголовок</dt><dd>${esc(x.website_title)}</dd>` : ""}
+      ${checkedSite ? `<dt>Форма заявки</dt><dd>${yesNo(x.website_has_form)}</dd><dt>Ціни на сайті</dt><dd>${yesNo(x.website_has_prices)}</dd>` : ""}
+    </dl>
+
+    <div class="section-title">Джерело</div>
+    <dl>
+      <dt>Джерело</dt><dd>${esc(x.source || "—")}</dd>
+      <dt>${isGoogle ? "Google Maps" : "Запис OSM"}</dt><dd>${link(src, "відкрити")}</dd>
+      ${isGoogle ? "" : `<dt>Правка OSM</dt><dd>${x.last_osm_edit ? `${fmtDate(x.last_osm_edit)}${x.osm_age_days ? ` <span class="muted">(${esc(x.osm_age_days)} дн. тому)</span>` : ""}` : '<span class="muted">—</span>'}</dd>`}
+      <dt>Координати</dt><dd class="num">${hasGeo ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : '<span class="muted">—</span>'}</dd>
+      <dt>Перевірено</dt><dd>${fmtDate(x.checked_at)}</dd>
+    </dl>`;
+  renderContactBlock(x);
+  $("drawer").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false");
+  $("scrim").classList.add("open");
+  renderTable();
+}
+
+// ---------- Канали для листування ----------
+const splitList = (s) => (s || "").split(/;\s*/).map((v) => v.trim()).filter(Boolean);
+const extrasOf = (x) => splitList(contactOf(x).extra);
+// Підтверджені соцмережі: з OSM, з власного сайту СТО і додані вами вручну.
+const socialsOf = (x) => [...new Set([...splitList(x.social), ...extrasOf(x)].map(safeUrl).filter(Boolean))];
+const emailsOf = (x) => [...new Set([...emails(x.email), ...emails(extrasOf(x).join(" "))])];
+const mobilesOf = (x) => phones(x.phone).map(toIntl).filter(isMobile);
+const candidatesOf = (x) => splitList(x.found_socials).map(safeUrl).filter((u) => u && !socialsOf(x).includes(u));
+// Значення бувають "telegram: @sto_lviv" (тег OSM) або готові посилання з сайту ("https://t.me/…", "viber://…").
+const messengerLinks = (x) => splitList(x.messengers).map((m) => {
+  const tag = m.match(/^(telegram|viber|whatsapp):\s+(.+)$/i);
+  if (!tag) return m;
+  if (tag[1].toLowerCase() === "telegram" && /^@?\w{4,}$/.test(tag[2])) return "https://t.me/" + tag[2].replace(/^@/, "");
+  return tag[2];
+}).map(safeMessenger).filter(Boolean);
+const canWrite = (x) => !!(emailsOf(x).length || socialsOf(x).length || messengerLinks(x).length || mobilesOf(x).length);
+
+// Посилання "написати" для профілю: Instagram Direct (ig.me), Facebook Messenger (m.me), Telegram.
+function dmLink(url) {
+  let m;
+  if ((m = url.match(/instagram\.com\/([A-Za-z0-9_.]+)/i))) return { href: `https://ig.me/m/${m[1]}`, label: `Instagram @${m[1]}`, cls: "ig", ic: "IG" };
+  if ((m = url.match(/facebook\.com\/profile\.php\?id=(\d+)/i)) || (m = url.match(/facebook\.com\/([A-Za-z0-9.\-]+)/i))) return { href: `https://m.me/${m[1]}`, label: "Facebook", cls: "fb", ic: "f" };
+  if ((m = url.match(/t(?:elegram)?\.me\/([A-Za-z0-9_]+)/i))) return { href: url, label: `Telegram @${m[1]}`, cls: "tg", ic: "T" };
+  if ((m = url.match(/tiktok\.com\/(@[\w.]+)/i))) return { href: url, label: `TikTok ${m[1]}`, cls: "tt", ic: "♪" };
+  return { href: url, label: url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 30), cls: "mail", ic: "↗" };
+}
+
+const currentDraft = (x) => $("d-draft")?.value ?? draftFor(x);
+// Для чату потрібне коротке повідомлення; для пошти — лист. Якщо відкрита саме ця вкладка — беремо текст з ваших правок.
+const chatText = (x) => state.channel === "email" ? draftFor(x, "dm") : currentDraft(x);
+const emailText = (x) => state.channel === "email" ? currentDraft(x) : draftFor(x, "email");
+
+function renderContactBlock(x) {
+  const box = $("d-contact");
+  if (!box || state.selected !== x) return;
+  const c = contactOf(x);
+  const draft = draftFor(x);
+  const city = cityLabel(state.files.find((f) => f.file === state.file)?.city || x.city).split(" · ")[0];
+  // data-copydraft: при кліку текст чернетки копіюється в буфер — лишається вставити його в чат.
+  const write = (href, cls, ic, label, copyDraft = true) => `<a class="rbtn" href="${esc(href)}" target="_blank" rel="noopener noreferrer" ${copyDraft ? "data-copydraft" : ""}><span class="ic ${cls}">${ic}</span>${esc(label)}</a>`;
+  const google = (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+
+  // Кнопка відкриває сам профіль (не ig.me / m.me - прямі посилання на чат часто ведуть не туди).
+  // Текст копіюється при кліку: у профілі натисніть "Написати" / "Message" і вставте.
+  const socialBtns = socialsOf(x).map((u) => { const d = dmLink(u); return write(u, d.cls, d.ic, d.label); }).join("");
+  // Email і WhatsApp відкриваються вже з текстом — посилання будуємо в момент кліку (див. data-mail / data-wa).
+  const mailBtns = emailsOf(x).map((m) => `<a class="rbtn" href="mailto:${esc(m)}" data-mail="${esc(m)}"><span class="ic mail">@</span>${esc(m)}</a>`).join("");
+  const msgBtns = messengerLinks(x).map((u) => write(u, /viber/i.test(u) ? "viber" : /wa\.me|whatsapp/i.test(u) ? "wa" : "tg", "↗", u.replace(/^(https?:\/\/|viber:\/\/)/, "").slice(0, 28))).join("");
+  const phoneBtns = mobilesOf(x).map((d) => `<div class="reach-head" style="margin:8px 0 6px"><span class="reach-num">+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}</span><span class="reach-kind">мобільний</span></div>
+    <div class="reach-btns">${write(`viber://chat?number=%2B${d}`, "viber", "V", "Viber")}${write(`https://t.me/+${d}`, "tg", "T", "Telegram")}<a class="rbtn" href="https://wa.me/${d}" data-wa="${d}"><span class="ic wa">W</span>WhatsApp</a></div>`).join("");
+  const p = profile();
+  const channelTabs = Object.entries(MSG_CHANNELS).map(([k, label]) => `<button data-channel="${k}" class="${state.channel === k ? "on" : ""}">${label}</button>`).join("");
+  const any = socialBtns || mailBtns || msgBtns || phoneBtns;
+  const candidates = candidatesOf(x);
+
+  box.innerHTML = `
+    <div class="section-title">Написати</div>
+    ${any ? `<div class="reach">
+      ${socialBtns || mailBtns || msgBtns ? `<div class="reach-btns">${socialBtns}${mailBtns}${msgBtns}</div>` : ""}
+      ${phoneBtns}
+    </div>
+    <div class="hint">Кнопки копіюють коротке повідомлення в буфер. Instagram/Facebook відкривають профіль - натисніть там «Написати» і вставте текст (Ctrl+V). Email відкривається з листом, WhatsApp — з текстом. Якщо в номера немає Viber/Telegram — застосунок так і скаже.</div>`
+    : `<div class="reach"><div class="hint">Каналів для листування поки немає. Пошукайте сторінку СТО нижче й додайте її.</div></div>`}
+
+    <div class="section-title">Повідомлення</div>
+    <div class="seg msg-tabs">${channelTabs}</div>
+    ${!p.me ? `<div class="hint" style="margin:8px 0">Впишіть своє ім'я в «Мої дані» - воно підставиться в усі повідомлення.</div>` : ""}
+    <textarea id="d-draft" rows="10" style="margin-top:8px">${esc(draft)}</textarea>
+    <div class="row-btns">
+      <button class="btn primary" id="d-copy-draft">Копіювати</button>
+      ${state.channel !== "custom" ? `<button class="btn" id="d-next-variant" title="Згенерувати інший варіант тексту">🎲 Інший варіант</button>` : `<button class="btn" id="d-edit-template">Змінити шаблон</button>`}
+      <button class="btn" id="d-reset-draft" title="Прибрати ваші правки в тексті">Скинути правки</button>
+      <button class="btn" id="d-edit-profile">Мої дані</button>
+    </div>
+    <div id="d-profile" hidden>
+      <div class="profile-grid">
+        <label class="wide">Ваше ім'я<input id="pf-me" value="${esc(p.me)}" placeholder="Олег"></label>
+        <label class="wide">Посилання на приклад сайту<input id="pf-demo" value="${esc(p.demo)}" placeholder="https://..."></label>
+        <label class="wide">Ціна від, грн (порожньо - ціну в тексті не згадуємо)<input id="pf-price" value="${esc(p.price)}" placeholder="7 900"></label>
+      </div>
+      <div class="row-btns"><button class="btn primary" id="d-profile-save">Зберегти</button><span class="hint">Зберігається в цьому браузері</span></div>
+    </div>
+    <div id="d-template" hidden>
+      <div class="hint" style="margin:10px 0 6px">Ваш шаблон для всіх СТО. Підстановки: {name} {city} {address} {problem} {phone} {me} {demo}</div>
+      <textarea id="d-template-text" rows="8">${esc(template())}</textarea>
+      <div class="row-btns"><button class="btn primary" id="d-template-save">Зберегти шаблон</button><button class="btn" id="d-template-default">Шаблон за замовчуванням</button></div>
+    </div>
+
+    ${candidates.length ? `<div class="section-title">Знайдено пошуком — перевірте</div>
+    <div class="reach">${candidates.map((u) => `<div class="reach-head"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\/(www\.)?/, ""))}</a><button class="rbtn" data-confirm="${esc(u)}">✓ Це вони</button></div>`).join("")}
+    <div class="hint">Пошук міг знайти іншу СТО з такою назвою. Відкрийте сторінку, звірте адресу/фото — і підтвердьте.</div></div>` : ""}
+
+    <div class="section-title">Знайти вручну</div>
+    <div class="reach">
+      <div class="reach-btns">
+        ${write(google(`site:instagram.com "${x.name}" ${city}`), "ig", "IG", "Instagram", false)}
+        ${write(google(`site:facebook.com "${x.name}" ${city}`), "fb", "f", "Facebook", false)}
+        ${write(google(`"${x.name}" ${city} ${x.address || ""}`.trim()), "mail", "G", "Google", false)}
+        ${write(`https://www.google.com/maps/search/${encodeURIComponent(`${x.name} ${city} ${x.address || ""}`.trim())}`, "call", "⌖", "Google Maps", false)}
+      </div>
+      <div class="row-btns"><input id="d-extra-input" class="extra-input" placeholder="Вставте посилання на Instagram/Facebook/Telegram або email"><button class="btn" id="d-extra-add">Додати</button></div>
+      ${extrasOf(x).length ? `<div class="links" style="margin-top:8px">${extrasOf(x).map((v) => `<span class="pill-link">${esc(v.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40))}<button class="x-btn" data-remove-extra="${esc(v)}" title="Видалити">×</button></span>`).join("")}</div>` : ""}
+    </div>
+
+    <div class="section-title">Статус роботи</div>
+    <div class="status-grid">${Object.entries(state.statusLabels).map(([k, label]) => `<button data-status="${k}" class="${c.status === k ? "on" : ""}"><span class="dot ${STATUS_KIND[k] || "neutral"}"></span>${esc(label)}</button>`).join("")}</div>
+    <div class="hint" style="margin-top:6px">Кнопка «Копіювати» під повідомленням ставить «Написав». Якщо 2 доби статус не змінювати - він сам стане «Не відповіли».</div>
+    <textarea id="d-note" rows="2" placeholder="Нотатка: куди написали, що відповіли, коли нагадати…" style="margin-top:10px">${esc(c.note)}</textarea>
+    <div class="row-btns"><button class="btn" id="d-save-note">Зберегти нотатку</button>${c.updated_at ? `<span class="hint">оновлено ${fmtDate(c.updated_at)}</span>` : ""}</div>
+    ${c.history.length ? `<ul class="history">${c.history.slice(0, 8).map((h) => `<li><span>${statusBadge(h.status)}</span><span class="when">${fmtDate(h.created_at)}</span>${h.note ? `<span class="what">${esc(h.note)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
+}
+
+function closeDrawer() {
+  $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true");
+  $("scrim").classList.remove("open");
+  if (state.selected) { state.selected = null; renderTable(); }
+}
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+// ---------- Експорт відфільтрованого ----------
+function exportCsv() {
+  const rows = state.view || [];
+  if (!rows.length) return toast("Немає рядків для експорту");
+  const cols = Object.keys(state.rows[0]);
+  const cell = (v) => { v = String(v ?? ""); return /[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const text = "﻿" + [cols.join(";"), ...rows.map((r) => cols.map((c) => cell(r[c])).join(";"))].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  a.download = state.file.replace(/\.csv$/i, "") + "_вибране.csv";
+  a.click(); URL.revokeObjectURL(a.href);
+  toast(`Збережено ${rows.length} рядків`);
+}
+
+// ---------- Події ----------
+$("files").addEventListener("click", (e) => { const b = e.target.closest(".file"); if (b) openFile(b.dataset.file).catch((err) => toast(err.message)); });
+$("q").addEventListener("input", (e) => { state.q = e.target.value; renderTable(); });
+$("prio").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.prio = b.dataset.v;
+  [...$("prio").children].forEach((x) => x.classList.toggle("on", x === b));
+  renderTable();
+});
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+  const f = c.dataset.f;
+  state.flags.has(f) ? state.flags.delete(f) : state.flags.add(f);
+  c.classList.toggle("on", state.flags.has(f));
+  renderTable();
+}));
+$("thead").addEventListener("click", (e) => {
+  const th = e.target.closest("th"); if (!th) return;
+  const key = th.dataset.sort;
+  state.sort = state.sort.key === key ? { key, dir: -state.sort.dir } : { key, dir: key === "name" ? 1 : -1 };
+  renderTable();
+});
+$("tbody").addEventListener("click", (e) => {
+  if (e.target.closest("a")) return;  // клік по посиланню не відкриває панель
+  const tr = e.target.closest("tr"); if (tr) openDrawer(state.view[+tr.dataset.i]);
+});
+const copy = (text, what) => navigator.clipboard.writeText(text).then(() => toast(`${what} скопійовано`), () => toast("Не вдалося скопіювати"));
+$("d-body").addEventListener("click", (e) => {
+  const x = state.selected; if (!x) return;
+  const t = e.target;
+  const copyBtn = t.closest("[data-copy]");
+  if (copyBtn) return copy(copyBtn.dataset.copy, copyBtn.dataset.what || "Телефон");
+  const fail = (err) => toast(err.message);
+  // Кнопки "написати": копіюємо чернетку, посилання відкривається як звичайно.
+  // Статус НЕ змінюємо: ви могли просто переглянути профіль. "Написав" ставите самі.
+  if (t.closest("[data-copydraft]")) { copy(chatText(x), "Текст повідомлення"); return; }
+  const mailBtn = t.closest("[data-mail]");
+  if (mailBtn) {
+    e.preventDefault();
+    const { subject, body } = splitEmail(emailText(x));
+    window.location.href = `mailto:${mailBtn.dataset.mail}?subject=${encodeURIComponent(subject || "Сайт для " + shortNameOf(x))}&body=${encodeURIComponent(body)}`;
+    return;
+  }
+  const waBtn = t.closest("[data-wa]");
+  if (waBtn) { e.preventDefault(); window.open(`https://wa.me/${waBtn.dataset.wa}?text=${encodeURIComponent(chatText(x))}`, "_blank", "noopener"); return; }
+  const tab = t.closest("[data-channel]");
+  if (tab) { state.channel = tab.dataset.channel; localStorage.setItem("sto.channel", state.channel); return renderContactBlock(x); }
+  if (t.id === "d-next-variant") {
+    state.variants[idOf(x)] = (state.variants[idOf(x)] || 0) + 1;
+    delete state.drafts[`${idOf(x)}|${state.channel}`];
+    return renderContactBlock(x);
+  }
+  if (t.id === "d-edit-profile") { $("d-profile").hidden = !$("d-profile").hidden; return; }
+  if (t.id === "d-profile-save") {
+    const prof = { me: $("pf-me").value.trim(), demo: $("pf-demo").value.trim(), price: $("pf-price").value.trim() };
+    localStorage.setItem("sto.profile", JSON.stringify(prof));
+    state.drafts = {};
+    renderContactBlock(x);
+    return toast("Дані збережено — повідомлення оновлено");
+  }
+  const statusBtn = t.closest("[data-status]");
+  if (statusBtn) return saveContact(x, { status: statusBtn.dataset.status, note: $("d-note").value }).then(() => toast("Статус збережено"), fail);
+  if (t.id === "d-save-note") return saveContact(x, { note: $("d-note").value }).then(() => toast("Нотатку збережено"), fail);
+  const confirmBtn = t.closest("[data-confirm]");
+  if (confirmBtn) return saveContact(x, { extra: [...extrasOf(x), confirmBtn.dataset.confirm].join("; ") }).then(() => toast("Контакт підтверджено"), fail);
+  const removeBtn = t.closest("[data-remove-extra]");
+  if (removeBtn) return saveContact(x, { extra: extrasOf(x).filter((v) => v !== removeBtn.dataset.removeExtra).join("; ") }).then(() => toast("Видалено"), fail);
+  if (t.id === "d-extra-add") {
+    let v = $("d-extra-input").value.trim();
+    if (!v) return;
+    if (!emails(v).length && !/^https?:\/\//i.test(v)) v = "https://" + v;  // "instagram.com/sto" → посилання
+    if (!emails(v).length && !safeUrl(v)) return toast("Потрібне посилання або email");
+    return saveContact(x, { extra: [...new Set([...extrasOf(x), v])].join("; ") }).then(() => toast("Контакт додано"), fail);
+  }
+  // "Копіювати" = ви збираєтесь надіслати текст -> ставимо "Написав" (тільки з "Не зв'язувались"/"Не відповіли",
+  // щоб не затерти "Зацікавлені", "Угода" тощо). Кнопки профілів/чатів статус не чіпають.
+  if (t.id === "d-copy-draft") {
+    copy($("d-draft").value, "Текст");
+    if (["not_contacted", "no_answer"].includes(contactOf(x).status)) saveContact(x, { status: "written" }).then(() => toast("Скопійовано, статус: Написав"), fail);
+    return;
+  }
+  if (t.id === "d-reset-draft") { delete state.drafts[`${idOf(x)}|${state.channel}`]; return renderContactBlock(x); }
+  if (t.id === "d-edit-template") { $("d-template").hidden = !$("d-template").hidden; return; }
+  if (t.id === "d-template-save") { localStorage.setItem("sto.template", $("d-template-text").value); state.drafts = {}; renderContactBlock(x); return toast("Шаблон збережено"); }
+  if (t.id === "d-template-default") { localStorage.removeItem("sto.template"); state.drafts = {}; renderContactBlock(x); return toast("Повернуто шаблон за замовчуванням"); }
+});
+// Правки чернетки зберігаються, поки відкрита сторінка (щоб не загубились при зміні статусу).
+$("d-body").addEventListener("input", (e) => { if (e.target.id === "d-draft" && state.selected) state.drafts[`${idOf(state.selected)}|${state.channel}`] = e.target.value; });
+$("d-body").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "d-extra-input") $("d-extra-add").click(); });
+$("cstatus").addEventListener("change", (e) => { state.cstatus = e.target.value; renderTable(); });
+$("d-close").addEventListener("click", closeDrawer);
+$("scrim").addEventListener("click", closeDrawer);
+$("reload").addEventListener("click", () => loadFiles().then(() => toast("Оновлено")).catch((err) => toast(err.message)));
+$("export").addEventListener("click", exportCsv);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeDrawer();
+  // "/" — фокус на пошук, але не коли ви друкуєте в нотатці чи чернетці.
+  if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); }
+});
+
+loadFiles().catch((err) => { $("title").textContent = "Помилка"; $("subtitle").textContent = err.message; });
+// Раз на 10 хв тихо підтягуємо статуси - щоб автоматичне "Написав" -> "Не відповіли" було видно без оновлення сторінки.
+// Картку не перемальовуємо, якщо ви саме друкуєте нотатку чи повідомлення - щоб не стерти набране.
+setInterval(() => loadContacts().then(() => {
+  renderTiles(); renderTable();
+  const typing = ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName) && $("drawer").contains(document.activeElement);
+  if (state.selected && !typing) renderContactBlock(state.selected);
+}).catch(() => {}), 10 * 60 * 1000);
+</script>
+</body>
+</html>
