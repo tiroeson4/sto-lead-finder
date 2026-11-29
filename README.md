@@ -1,6 +1,38 @@
-# STO Lead Finder
+# 🔧 STO Lead Finder
 
-Пошук потенційних клієнтів серед українських СТО на основі OpenStreetMap (не Google Maps).
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![OpenStreetMap](https://img.shields.io/badge/data-OpenStreetMap-7EBC6F?logo=openstreetmap&logoColor=white)
+![Google Places](https://img.shields.io/badge/Google-Places%20API-4285F4?logo=googlemaps&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-unittest-success)
+
+Інструмент для пошуку потенційних клієнтів серед українських СТО (автосервісів): збирає СТО міста з
+OpenStreetMap або офіційного Google Places API, перевіряє їхні сайти, знаходить контакти для листування,
+оцінює, кому найбільше потрібен сайт, і показує все в зручному локальному переглядачі.
+
+## Можливості
+
+- пошук СТО за містом або координатами (OSM / Google Places);
+- перевірка сайтів: чи відкривається, чи є форма запису, прайс;
+- збір email, Instagram, Facebook, Telegram, TikTok;
+- скоринг «кому продавати» і оцінка активності;
+- веб-переглядач результатів з фільтрами, карткою СТО та генерацією персональних повідомлень;
+- захист від перевитрати квоти Google API і кешування запитів.
+
+## Стек
+
+`Python` · `requests` · `BeautifulSoup4` · Overpass API (OpenStreetMap) · Google Places API (New) · Brave Search API · SQLite
+
+## Структура
+
+```text
+lead_finder.py      пошук СТО і формування CSV
+overpass_client.py  запити до Overpass (OpenStreetMap) з перебором серверів
+google_places.py    Google Places API з лімітом запитів
+contact_finder.py   пошук контактів на сайтах СТО
+contacts_store.py   SQLite: статуси роботи з лідами
+viewer.py           локальний веб-переглядач результатів
+tests/              тести (unittest)
+```
 
 Джерело даних: © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 
